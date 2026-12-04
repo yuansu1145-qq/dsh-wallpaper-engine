@@ -269,8 +269,9 @@ const CSS_SETTINGS = `  /* ── 预设方案：两行四列的圆角表格（�
   .we-picker__card-shell { display: block; }
   .we-picker__card-head {
     display: flex; align-items: center; gap: 10px;
-    padding: 2px 2px 12px;
-    border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.22));
+    padding: 6px 10px;
+    border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.22));
+    border-radius: var(--we-radius-card, 12px);
   }
   .we-picker__card-name {
     font-size: var(--we-fs-title, 15px); font-weight: 700; letter-spacing: -0.01em;

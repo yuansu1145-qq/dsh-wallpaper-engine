@@ -86,7 +86,15 @@ const assertions=[];function check(value,message){if(!value)throw new Error(mess
  check(observedStyleMutations===0,'CSSOM pointer updates do not trigger upstream style MutationObserver');styleObserver.disconnect();
  check(getComputedStyle(document.getElementById('plate')).backdropFilter.includes('url('),'Upstream sidebar decoration leaf carries refraction');
  check(!document.getElementById('sidebarHost').hasAttribute('data-we-optics'),'Upstream sidebar host remains untouched');
- check(getComputedStyle(document.getElementById('settings')).backdropFilter==='none'&&getComputedStyle(document.getElementById('settings'),'::before').backdropFilter.includes('url('),'Settings filter remains on upstream pseudo leaf');
+ const settings=document.getElementById('settings');
+ const settingsLeaf=getComputedStyle(settings,'::before');
+ const settingsFilter=settingsLeaf.backdropFilter;
+ check(getComputedStyle(settings).backdropFilter==='none'&&settingsFilter.includes('url('),'Settings filter remains on upstream pseudo leaf');
+ check(!settingsLeaf.backgroundImage.includes('radial-gradient')&&settingsLeaf.boxShadow.includes('inset'),'Settings keep a static rim instead of painting a pointer gradient');
+ check(!getComputedStyle(settings).getPropertyValue('--we-optics-x')&&!getComputedStyle(settings).getPropertyValue('--we-optics-y'),'Settings do not receive pointer coordinates');
+ const settingsBox=settings.getBoundingClientRect();
+ await movePointer(settingsBox.left+30, settingsBox.top+30);
+ check(!getComputedStyle(settings).getPropertyValue('--we-optics-x')&&settingsLeaf.backdropFilter===settingsFilter,'Pointer movement inside settings preserves refraction without updating the glow');
  check(!document.getElementById('preserved').hasAttribute('data-we-optics'),'Native preserve policy remains effective');
  check(getComputedStyle(document.getElementById('versions')).backdropFilter.includes('url('),'Plugin version panel gains refraction');
  check(document.getElementById('inlineA').getAttribute('data-we-optics')==='compact','Single-line text capsules use the deeper compact profile');
@@ -161,6 +169,26 @@ const assertions=[];function check(value,message){if(!value)throw new Error(mess
  const trackedInline=document.getElementById('inlineA');
  check(await waitFor(()=>trackedInline.hasAttribute('data-we-optics')),'Old settings still mount the inline-code lens');
  const inlineSeat=trackedInline.getAttribute('data-we-optics-seat');
+ const inlineGlow=()=>getComputedStyle(trackedInline).backgroundImage;
+ const composerGlow=()=>getComputedStyle(el).backgroundImage;
+ const readLens=()=>getComputedStyle(el,'::before').backdropFilter;
+ check(composerGlow().includes('280px 150px')&&inlineGlow().includes('180px 65px'),'Default light keeps the original panel and capsule radii');
+ const lensBeforeLightChange=readLens();
+ const mapsBeforeLightChange=activeOptics.updates;
+ Object.assign(selection,{glassPointerLightShape:'vertical',glassPointerLightSize:50,glassPointerLightBrightness:25});
+ syncGlassOptics();
+ check(composerGlow().includes('75px 140px')&&inlineGlow().includes('33px 90px')&&composerGlow().includes('0.04'),'Vertical light applies size and brightness to the existing shapes');
+ selection.glassPointerLightShape='circle';syncGlassOptics();
+ check(composerGlow().includes('102px 102px')&&inlineGlow().includes('54px 54px'),'Round light uses equal radii');
+ selection.glassPointerLightBrightness=0;syncGlassOptics();await next();
+ const writesAtZero=activeOptics.lightWrites;
+ document.dispatchEvent(new PointerEvent('pointermove',{clientX:90,clientY:65,pointerType:'mouse'}));
+ await next();
+ check(!composerGlow().includes('radial-gradient')&&!inlineGlow().includes('radial-gradient')&&activeOptics.lightWrites===writesAtZero,'Zero brightness skips the glow and pointer writes');
+ check(activeOptics.updates===mapsBeforeLightChange&&readLens()===lensBeforeLightChange&&trackedInline.getAttribute('data-we-optics-seat')===inlineSeat,'Light edits keep the existing lens and map cache');
+ Object.assign(selection,{glassPointerLightShape:'horizontal',glassPointerLightSize:100,glassPointerLightBrightness:100});
+ syncGlassOptics();await next();
+ check(composerGlow().includes('280px 150px')&&parseFloat(getComputedStyle(el).getPropertyValue('--we-optics-x'))===50,'Restoring brightness uses the latest pointer position');
  selection.glassOpticsSurfaces={composer:false};
  syncGlassOptics();
  check(!el.hasAttribute('data-we-optics')&&getComputedStyle(el,'::before').backdropFilter===native,'Composer switch releases its filter and retains basic glass');
@@ -189,6 +217,20 @@ const assertions=[];function check(value,message){if(!value)throw new Error(mess
  check(!document.querySelector('[data-we-optics]'),'Asynchronous map failure rolls back all surfaces');
 
  HTMLCanvasElement.prototype.getContext=getContext;
+
+ const settingsStyle=document.createElement('style');
+ settingsStyle.textContent=/* SETTINGS_CSS */;
+ document.head.append(settingsStyle);
+ const settingsHeading=document.createElement('div');
+ settingsHeading.className='we-picker__card-head';
+ settingsHeading.textContent='Wallpaper Engine';
+ settings.querySelector('[data-slot="settings.section"]').append(settingsHeading);
+ const headingStyle=getComputedStyle(settingsHeading);
+ check([headingStyle.borderTopLeftRadius,headingStyle.borderTopRightRadius,
+   headingStyle.borderBottomRightRadius,headingStyle.borderBottomLeftRadius].every(radius=>parseFloat(radius)>0),
+ 'Settings title has four rounded corners with optics off');
+ check(headingStyle.backgroundColor==='rgba(0, 0, 0, 0)'&&headingStyle.backdropFilter==='none',
+ 'Settings title keeps the transparent material of the parent dialog');
 
  const tableStyle=document.createElement('style');
  tableStyle.textContent=/* GLASS_CSS */;

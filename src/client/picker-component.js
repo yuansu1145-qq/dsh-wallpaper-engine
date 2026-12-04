@@ -477,6 +477,7 @@ function WallpaperPicker() {
       onToggleUiColorCustom, onUiColorElement,
       onGlassSurfacePolicy, surfaceStatus: weGlassSurfaceStatus(),
       onGlassOpticsSurface,
+      onGlassPointerLightShape, onGlassPointerLightSize, onGlassPointerLightBrightness,
       onChatVeil, onThemeMode, onGlassThemeBase, onGlassInnerCornersBeta,
       onToggleThinkingIndicator, onThinkingIndicatorMode, onThinkingIndicatorSize, onThinkingIndicatorPixelCrisp,
       onUploadThinkingGif, onResetThinkingGif,

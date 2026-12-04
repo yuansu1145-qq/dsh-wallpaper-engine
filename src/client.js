@@ -1683,6 +1683,9 @@ function onSidebarCornerSquare(side, corner, square) {
   emit();
 }
 const onGlassOptics = (e) => { setSetting("glassOptics", e.target.checked); emit(); };
+const onGlassPointerLightShape = (value) => commitLiveSetting("glassPointerLightShape", value, false);
+const onGlassPointerLightSize = (value, live) => commitLiveSetting("glassPointerLightSize", value, live);
+const onGlassPointerLightBrightness = (value, live) => commitLiveSetting("glassPointerLightBrightness", value, live);
 function onGlassOpticsSurface(id, enabled) {
   const preferences = { ...selection.glassOpticsSurfaces };
   if (enabled) delete preferences[id];

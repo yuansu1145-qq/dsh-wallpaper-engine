@@ -9,6 +9,7 @@
 // Measure the table itself: the breakout scroll wrapper can be much wider.
 const opticsChatTable = '[data-chat-flow] div > table:only-child';
 const opticsSubagentMaterial = '[data-subagent-panel][data-menu-material="translucent"] > [aria-hidden="true"][class*="_material_"]';
+const opticsSettingsSurface = '[data-we-surface-runtime="settings-window"]';
 const glassOpticsTargets = {
   composer: 'body[data-we-glass-chat][data-we-glass-page] [data-composer-card]',
   bubble: 'body[data-we-glass-chat][data-we-glass-page]:not([data-we-thinking-native]) [data-chat-flow] [class*="_bubble_"]:not([role="tooltip"])',
@@ -21,7 +22,7 @@ const glassOpticsTargets = {
   leftSidebar: 'body[data-we-glass-page][data-we-left-sidebar] [data-we-surface-plate="left-sidebar"]',
   rightSidebar: 'body[data-we-glass-page][data-we-sidebar-glass] [data-we-surface-plate="right-sidebar"]',
   betterSidebar: 'body[data-we-sidebar-glass] [data-dsh-better-sidebar] [class*="_panel"]',
-  settings: 'body[data-we-glass-window] [data-we-surface-runtime="settings-window"]',
+  settings: 'body[data-we-glass-window] ' + opticsSettingsSurface,
   // The host modal's mask retains its own page blur.
   dialog: 'body[data-we-glass-page] [role="presentation"] > [aria-hidden="true"][class*="_mask_"]:not([style*="backdrop-filter"]) + [role="dialog"][aria-modal="true"][class*="_dialog_"]:not([data-shortcut-modal],[data-we-surface-runtime])',
   subagent: 'body[data-we-glass-page] ' + opticsSubagentMaterial,
@@ -38,7 +39,7 @@ function glassOpticsSelector(preferences) {
 }
 const allGlassOpticsTargets = glassOpticsSelector();
 
-function installGlassOptics(initialSelector = glassOpticsSelector()) {
+function installGlassOptics(initialSelector = glassOpticsSelector(), initialLight) {
   const win = window, doc = document;
   if (!initialSelector) return;
   if (!doc.body || !win.CSS || !win.CSS.supports('backdrop-filter', 'url("#we-optics-probe")')) {
@@ -57,6 +58,7 @@ function installGlassOptics(initialSelector = glassOpticsSelector()) {
   const status = { generation, surfaces: 0, maps: 0, updates: 0, pointer: false, errors: 0,
     pixels: 0, buildMs: 0, cacheHits: 0, layoutReads: 0, lightWrites: 0, scans: 0 };
   let svg, defs, style, resize, intersection, codeIntersection, mutation, compactRoot;
+  let panelGlow, compactGlow, lightShape, lightSize, lightBrightness, lightReachX, lightReachY;
   const variableNames = ['--we-optics-filter', '--we-optics-native', '--we-optics-bg', '--we-optics-shadow', '--we-optics-x', '--we-optics-y'];
   function report(event, detail) { try { reportGlassOptics('local-lens-v2-' + event, detail); } catch {} }
   function trimCache() {
@@ -104,6 +106,32 @@ function installGlassOptics(initialSelector = glassOpticsSelector()) {
     dispose();
   }
   function guard(fn) { return (...args) => { if (!closed) { try { return fn(...args); } catch (error) { fail(error); } } }; }
+  const updateLight = guard((settings = {}) => {
+    const shape = settings.glassPointerLightShape;
+    const size = Math.max(50, Math.min(125, settings.glassPointerLightSize ?? 100)) / 100;
+    const brightness = Math.max(0, Math.min(100, settings.glassPointerLightBrightness ?? 100)) / 100;
+    if (shape === lightShape && size === lightSize && brightness === lightBrightness) return;
+    lightShape = shape;
+    lightSize = size;
+    lightBrightness = brightness;
+    const radii = (x, y) => {
+      if (shape === 'circle') x = y = Math.sqrt(x * y);
+      else if (shape === 'vertical') [x, y] = [y, x];
+      return [Math.round(x * size), Math.round(y * size)];
+    };
+    const [panelX, panelY] = radii(280, 150);
+    const [compactX, compactY] = radii(180, 65);
+    // Allow the full visible gradient to reach inside the pane from outside.
+    lightReachX = Math.ceil(panelX * .78) + 1;
+    lightReachY = Math.ceil(panelY * .78) + 1;
+    const gradient = (x, y, alpha) => brightness
+      ? `radial-gradient(ellipse ${x}px ${y}px at var(--we-optics-x,-1000px) var(--we-optics-y,-1000px),rgba(235,253,255,${(alpha * brightness).toFixed(4)}),transparent 78%),`
+      : '';
+    panelGlow.setProperty('background-image', gradient(panelX, panelY, .16) + 'var(--we-optics-bg,none)', 'important');
+    compactGlow.setProperty('background-image', gradient(compactX, compactY, .23)
+      + 'linear-gradient(180deg,rgba(255,255,255,.14),transparent 36%,rgba(44,100,145,.07) 76%,rgba(255,255,255,.11)),var(--we-optics-bg,none)', 'important');
+    if (point && brightness) { lightsDirty = true; schedule(); }
+  });
   function node(name, attrs) {
     const el = doc.createElementNS(ns, name);
     for (const [key, value] of Object.entries(attrs || {})) el.setAttribute(key, String(value));
@@ -307,11 +335,11 @@ function installGlassOptics(initialSelector = glassOpticsSelector()) {
         if (inset !== previous?.inset) seat.vars.setProperty('--we-optics-clip', `inset(${inset})`);
         seat.leafGeometry = { rect, geometry, inset };
       }
-      if (point && (lightsDirty || measured.length) && seat.sampled && seat.rect) {
+      if (point && lightBrightness && seat.tracksPointer && (lightsDirty || measured.length) && seat.sampled && seat.rect) {
         const rect = seat.rect;
         if (!rect.width || !rect.height) continue;
         const x = (point[0] - rect.left) * seat.w / rect.width, y = (point[1] - rect.top) * seat.h / rect.height;
-        const near = x > -230 && x < seat.w + 230 && y > -120 && y < seat.h + 120;
+        const near = x > -lightReachX && x < seat.w + lightReachX && y > -lightReachY && y < seat.h + lightReachY;
         const lightX = near ? `${x.toFixed(1)}px` : '-1000px';
         const lightY = near ? `${y.toFixed(1)}px` : '-1000px';
         if (near || seat.lightX) writes.push([seat, lightX, lightY]);
@@ -342,6 +370,7 @@ function installGlassOptics(initialSelector = glassOpticsSelector()) {
       if (el.closest('[data-we-surface-preserve]') || el.parentElement?.closest(allGlassOpticsTargets)) continue;
       if (!seats.has(el)) {
         const seat = { id: serial++, mode: el.hasAttribute('data-we-surface-runtime') ? 'local' : el.matches('[data-composer-card]') ? 'pseudo' : 'direct', saved: new Map() };
+        seat.tracksPointer = !el.matches(opticsSettingsSurface);
         seat.subagent = el.matches(opticsSubagentMaterial);
         seat.wideEdge = seat.subagent || el.matches(opticsChatTable);
         variableNames.forEach(name => seat.saved.set(name, { value: el.style.getPropertyValue(name), priority: el.style.getPropertyPriority(name) }));
@@ -365,10 +394,14 @@ function installGlassOptics(initialSelector = glassOpticsSelector()) {
     style = doc.createElement('style'); style.dataset.weOptics = generation;
     // Outrank the upstream !important background shorthand without changing its fill.
     const surfaceSelector = 'body[data-we-glass-page] [data-we-optics][data-we-optics][data-we-optics][data-we-optics]';
+    const panelGlowSelector = `${surfaceSelector}:not([data-we-optics="local"]):not([data-we-optics="compact-leaf"]),${surfaceSelector}[data-we-optics="local"]::before`;
     style.textContent = `
-      ${surfaceSelector}:not([data-we-optics="local"]):not([data-we-optics="compact-leaf"]),${surfaceSelector}[data-we-optics="local"]::before {
-        background-image:radial-gradient(ellipse 280px 150px at var(--we-optics-x,-1000px) var(--we-optics-y,-1000px),rgba(235,253,255,.16),transparent 78%),var(--we-optics-bg,none)!important;
+      ${panelGlowSelector} {
         box-shadow:inset 0 1px .7px rgba(248,255,255,.66),inset 1px 0 .7px rgba(224,248,255,.25),inset 0 -1px .8px rgba(166,213,240,.24),var(--we-optics-shadow,0 0 0 transparent)!important;
+      }
+      /* Keep the rounded lens and its rim without repainting the dialog-wide pointer glow. */
+      ${surfaceSelector}[data-we-optics="local"]${opticsSettingsSurface}::before {
+        background-image:var(--we-optics-bg,none)!important;
       }
       ${surfaceSelector}:is([data-we-optics="direct"],[data-we-optics="compact-leaf"]),${surfaceSelector}:is([data-we-optics="pseudo"],[data-we-optics="local"])::before {
         -webkit-backdrop-filter:var(--we-optics-filter,) var(--we-optics-native,blur(1px))!important;
@@ -382,7 +415,6 @@ function installGlassOptics(initialSelector = glassOpticsSelector()) {
       }
       ${surfaceSelector}[data-we-optics="compact"] {
         -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-        background-image:radial-gradient(ellipse 180px 65px at var(--we-optics-x,-1000px) var(--we-optics-y,-1000px),rgba(235,253,255,.23),transparent 78%),linear-gradient(180deg,rgba(255,255,255,.14),transparent 36%,rgba(44,100,145,.07) 76%,rgba(255,255,255,.11)),var(--we-optics-bg,none)!important;
         box-shadow:inset 0 1px .7px rgba(255,255,255,.82),inset 0 -1px 1px rgba(22,58,91,.25),inset 1px 0 1px rgba(235,253,255,.35),var(--we-optics-shadow,0 0 0 transparent)!important;
       }
       [data-we-optics-root] {position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
@@ -392,6 +424,12 @@ function installGlassOptics(initialSelector = glassOpticsSelector()) {
       }
     `;
     doc.head.append(style);
+    // Compact capsules override the general rule. Settings still win by specificity.
+    const sheet = style.sheet;
+    panelGlow = sheet.cssRules[sheet.insertRule(panelGlowSelector + '{}', sheet.cssRules.length)].style;
+    const compactSelector = `${surfaceSelector}[data-we-optics="compact"][data-we-optics]`;
+    compactGlow = sheet.cssRules[sheet.insertRule(compactSelector + '{}', sheet.cssRules.length)].style;
+    updateLight(initialLight);
     resize = new win.ResizeObserver(guard(entries => {
       for (const { target } of entries) if (seats.has(target)) dirty.add(target);
       rectsDirty = true; lightsDirty = true; schedule();
@@ -433,7 +471,9 @@ function installGlassOptics(initialSelector = glassOpticsSelector()) {
     cleanup.push(() => { mutation.disconnect(); win.clearTimeout(mutationTimer); });
     const move = guard(event => {
       if (event.pointerType === 'touch' || win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-      point = [event.clientX, event.clientY]; status.pointer = true; lightsDirty = true; schedule();
+      point = [event.clientX, event.clientY];
+      if (!lightBrightness) return;
+      status.pointer = true; lightsDirty = true; schedule();
       if (!pointerReported) { pointerReported = true; report('pointer', 'Global tracking active, including outside glass'); }
     });
     doc.addEventListener('pointermove', move, { passive: true }); cleanup.push(() => doc.removeEventListener('pointermove', move));
@@ -450,7 +490,7 @@ function installGlassOptics(initialSelector = glassOpticsSelector()) {
     doc.addEventListener('visibilitychange', resumed); cleanup.push(() => doc.removeEventListener('visibilitychange', resumed));
     win.__weGlassOptics = status;
     discover(false);
-    return { dispose, updateSelector };
+    return { dispose, updateSelector, updateLight };
   } catch (error) { fail(error); return undefined; }
 }
 
@@ -523,13 +563,14 @@ function syncGlassOptics() {
   }
   if (glassOpticsRuntime) {
     glassOpticsRuntime.updateSelector(glassOpticsActiveSelector);
+    glassOpticsRuntime.updateLight(selection);
     return;
   }
   if (glassOpticsTimer) return;
   glassOpticsTimer = window.setTimeout(() => {
     glassOpticsTimer = 0;
     if (!canMountGlassOptics()) return;
-    try { glassOpticsRuntime = installGlassOptics(glassOpticsActiveSelector) || null; }
+    try { glassOpticsRuntime = installGlassOptics(glassOpticsActiveSelector, selection) || null; }
     catch (error) { reportGlassOptics('local-lens-v2-boot-error', String(error?.stack || error)); }
   }, 150);
 }

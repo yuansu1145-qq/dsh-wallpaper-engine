@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { DEFAULTS, KINDS, sanitizeFromSchema, RESET_MODULES, PROFILE_PRESET_KEYS } from '../lib/settings-schema.js';
+import { DEFAULTS, KINDS, sanitizeFromSchema, sanitizePresetValues, RESET_MODULES, PROFILE_PRESET_KEYS } from '../lib/settings-schema.js';
 import { glassOpticsSelector, glassOpticsTargets } from '../packages/glass/src/glass-optics.js';
 import { renderGlassOpticsControls } from '../packages/glass/src/glass-panel.js';
 
@@ -25,6 +25,26 @@ for (const side of ['host', 'client']) {
 }
 assert.ok(RESET_MODULES.glass.includes('glassOpticsSurfaces'));
 assert.ok(PROFILE_PRESET_KEYS.includes('glassOpticsSurfaces'));
+const lightPreferences = {
+  glassPointerLightShape: 'vertical',
+  glassPointerLightSize: 50,
+  glassPointerLightBrightness: 0,
+};
+for (const [key, value] of Object.entries(lightPreferences)) {
+  assert.ok(RESET_MODULES.glass.includes(key));
+  assert.ok(PROFILE_PRESET_KEYS.includes(key));
+  assert.equal(sanitizePresetValues(lightPreferences)[key], value);
+  for (const side of ['host', 'client']) {
+    assert.equal(sanitizeFromSchema({}, side)[key], DEFAULTS[key]);
+    assert.equal(sanitizeFromSchema(lightPreferences, side)[key], value);
+  }
+}
+const invalidLight = sanitizeFromSchema({
+  glassPointerLightShape: 'triangle', glassPointerLightSize: 999, glassPointerLightBrightness: -1,
+});
+assert.equal(invalidLight.glassPointerLightShape, 'horizontal');
+assert.equal(invalidLight.glassPointerLightSize, 100);
+assert.equal(invalidLight.glassPointerLightBrightness, 100);
 
 // The actual menu keeps explicit labels and reports the chosen area on click.
 Object.assign(globalThis, {
@@ -59,6 +79,7 @@ const tasks = new Map(), attrs = new Set(['data-we-glass-page']);
 const local = new Map();
 let serial = 0, installs = 0, releases = 0, yielding = false;
 let mountedSelector;
+let mountedBrightness;
 let gpu = { renderer: '', software: false };
 const ctx = vm.createContext({
   selection: { glassOptics: false }, glassRowDisabled: false,
@@ -72,9 +93,14 @@ const ctx = vm.createContext({
     localStorage: { getItem: key => local.get(key), setItem: (key, value) => local.set(key, value) },
   },
   glassOpticsSelector,
-  installGlassOptics: selector => {
+  installGlassOptics: (selector, settings) => {
     installs++; mountedSelector = selector;
-    return { dispose: () => releases++, updateSelector: next => { mountedSelector = next; } };
+    mountedBrightness = settings.glassPointerLightBrightness;
+    return {
+      dispose: () => releases++,
+      updateSelector: next => { mountedSelector = next; },
+      updateLight: next => { mountedBrightness = next.glassPointerLightBrightness; },
+    };
   },
   reportGlassOptics: () => { throw new Error('Unexpected mount error'); },
 });
@@ -117,10 +143,14 @@ gpu = { renderer: 'Intel(R) Arc(TM) B580 Graphics', software: false };
 ctx.selection.glassOptics = false;
 sync(); assert.equal(tasks.size, 0);
 ctx.selection.glassOptics = true;
+ctx.selection.glassPointerLightBrightness = 0;
 sync(); sync(); assert.equal(tasks.size, 1);
 yielding = true; flush(); assert.equal(installs, 0);
 yielding = false; sync(); flush(); assert.equal(installs, 1);
+assert.equal(mountedBrightness, 0);
+ctx.selection.glassPointerLightBrightness = 75;
 sync(); flush(); assert.equal(installs, 1);
+assert.equal(mountedBrightness, 75);
 attrs.add('data-we-glass-fallback'); sync(); assert.equal(releases, 1);
 attrs.delete('data-we-glass-fallback'); sync();
 ctx.selection.glassOptics = false; sync(); flush(); assert.equal(installs, 1);

@@ -230,6 +230,8 @@ Appearance → Glass UI → **Lens refraction and pointer light (experimental)**
 
 The main setting is `glassOptics`; expand **Refraction and pointer light by area** to choose per surface. A surface switched off keeps its basic glass and stops receiving its own displacement map and pointer-light updates. The choices are stored as disabled overrides in `glassOpticsSurfaces` and travel with glass reset and appearance presets; older settings without overrides use every eligible surface while optics is on.
 
+Expand **Pointer light** under **Advanced and compatibility** to choose a horizontal ellipse, circle, or vertical ellipse and adjust size (50–125%) and brightness (0–100%). At 0%, the runtime skips pointer-coordinate updates and keeps refraction and the static rim. The settings dialog uses a static rim highlight.
+
 The glass child owns the runtime and releases observers, timers, CSSOM rules, decoration leaves and SVG filters when disabled, unloaded, yielding to a skin or falling back to software rendering. It adds no network diagnostics. The toggle is disabled in software-rendering mode; on lower-tier GPUs the panel shows a load warning and asks for a manual per-device opt-in, kept in local storage so an imported preset cannot enable it on a device that never opted in. Unknown renderer names take the ordinary default-off path.
 
 Existing material tint and blur stay in place. Short single-line code uses a clearer lens profile on an independent background leaf (glyphs are neither filtered nor duplicated); wrapped inline code keeps the native line boxes and gets no rectangular backdrop over neighbouring prose (#197). Nested surfaces and explicit native-preserve regions are excluded.

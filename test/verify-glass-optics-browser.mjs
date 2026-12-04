@@ -7,12 +7,14 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { CSS_GLASS } from '../packages/glass/src/glass-css.js';
+import { CSS_SETTINGS } from '../src/styles/settings.js';
 
 const out = resolve('.artifacts/glass-optics');
 mkdirSync(out, { recursive: true });
 const source = readFileSync(resolve('packages/glass/src/glass-optics.js'), 'utf8').replace(/export \{[^}]+\};/, '');
 const html = readFileSync(resolve('test/fixtures/glass-optics.html'), 'utf8')
   .replace('/* OPTICS_SOURCE */', source)
+  .replace('/* SETTINGS_CSS */', () => JSON.stringify(CSS_SETTINGS))
   .replace('/* GLASS_CSS */', () => JSON.stringify(CSS_GLASS));
 writeFileSync(join(out, 'fixture.html'), html);
 const candidates = process.platform === 'win32'

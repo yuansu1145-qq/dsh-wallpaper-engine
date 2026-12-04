@@ -452,6 +452,14 @@ registerPanelSection('appearance', 'glass', {
         if (opticsMode === "limited") setGlassOpticsLocalOptIn(event.target.checked);
         ctx.onGlassOptics(event);
       },
+      onGlassPointerLightSize(value, live) {
+        ctx.onGlassPointerLightSize(value, live);
+        if (live) glassOpticsRuntime?.updateLight(selection);
+      },
+      onGlassPointerLightBrightness(value, live) {
+        ctx.onGlassPointerLightBrightness(value, live);
+        if (live) glassOpticsRuntime?.updateLight(selection);
+      },
     });
   },
 });

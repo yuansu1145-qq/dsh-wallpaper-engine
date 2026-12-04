@@ -38,6 +38,22 @@ function renderGlassSurfaceControls(ctx) {
   );
 }
 
+function renderGlassPointerLightControls({ sel, onGlassPointerLightShape, onGlassPointerLightSize, onGlassPointerLightBrightness }) {
+  return React.createElement("details", { className: "we-picker__surface-policy", key: "glass-pointer-light" },
+    React.createElement("summary", null, weT("鼠标追光")),
+    React.createElement("p", null, weT("总开关开启后生效。亮度设为 0% 可只保留折射和固定边缘高光。")),
+    React.createElement("label", { className: "we-picker__ctl" },
+      React.createElement("span", null, weT("追光形状")),
+      React.createElement("select", { className: "we-picker__select", value: sel.glassPointerLightShape ?? "horizontal",
+        onChange: event => onGlassPointerLightShape(event.target.value) },
+      React.createElement("option", { value: "horizontal" }, weT("横椭圆")),
+      React.createElement("option", { value: "circle" }, weT("正圆")),
+      React.createElement("option", { value: "vertical" }, weT("竖椭圆")))),
+    SliderRow(weT("追光大小"), 50, 125, 1, sel.glassPointerLightSize ?? 100, onGlassPointerLightSize, "%", "glass-pointer-light-size"),
+    SliderRow(weT("追光亮度"), 0, 100, 1, sel.glassPointerLightBrightness ?? 100, onGlassPointerLightBrightness, "%", "glass-pointer-light-brightness"),
+  );
+}
+
 function renderGlassOpticsControls({ sel, onGlassOpticsSurface }) {
   const labels = {
     composer: weT("输入框折射"),
@@ -64,7 +80,10 @@ function renderGlassOpticsControls({ sel, onGlassOpticsSurface }) {
     React.createElement("p", null, weT("总开关开启后生效。关闭单个区域会停止该处折射与追光，保留基础玻璃。")),
     ...Object.keys(glassOpticsTargets).map(id =>
       switchRow(labels[id], sel.glassOpticsSurfaces?.[id] !== false,
-        event => onGlassOpticsSurface(id, event.target.checked), { key: "glass-optics-" + id })),
+        event => onGlassOpticsSurface(id, event.target.checked), {
+          key: "glass-optics-" + id,
+          hint: id === "settings" ? weT("设置窗口保留折射和固定边缘高光，减少滚动时的渲染开销。") : undefined,
+        })),
   );
 }
 
@@ -231,6 +250,14 @@ function renderAppearanceGlassSection(ctx) {
     !sidebarSurface && React.createElement("div", { className: "we-pmx-flat-row", key: prefix + "-mask" },
       SliderRow(weT("遮罩浓度"), 0, 100, 5, sel.settingsMaskStrength, onGlassMaskStrength, "%", prefix + "-glass-mask-strength"),
     ),
+    !sidebarSurface && switchRow(weT("透镜折射与追光（实验）"), opticsEnabled, onGlassOptics, {
+      key: "glass-optics",
+      disabled: opticsBlocked,
+      hint: opticsHint,
+      tooltip: weT("增强圆角折射、薄边高光与鼠标追光；增加合成开销，卡顿时关闭。换行代码保留原生样式，减少动态效果时关闭追光。"),
+    }),
+    !sidebarSurface && typeof ctx.onGlassOpticsSurface === "function" && renderGlassOpticsControls(ctx),
+    !sidebarSurface && typeof ctx.onGlassPointerLightShape === "function" && renderGlassPointerLightControls(ctx),
     React.createElement("div", { className: "we-pmx-flat-row is-stack", key: prefix + "-extra-sel" },
       ctlText(weT("额外雾化选择器"), weT("第三方插件面板 CSS 选择器，逗号分隔")),
       React.createElement("input", {
@@ -1141,6 +1168,7 @@ function renderAppearanceGlassSection(ctx) {
                     tooltip: weT("增强圆角折射、薄边高光与鼠标追光；增加合成开销，卡顿时关闭。换行代码保留原生样式，减少动态效果时关闭追光。"),
                   }),
                   !sidebarSurface && typeof ctx.onGlassOpticsSurface === "function" && renderGlassOpticsControls(ctx),
+                  !sidebarSurface && typeof ctx.onGlassPointerLightShape === "function" && renderGlassPointerLightControls(ctx),
                   !sidebarSurface && typeof ctx.onGlassSurfacePolicy === "function" && renderGlassSurfaceControls(ctx),
                   React.createElement("div", { className: "we-picker__ctl we-picker__ctl--wrap", key: "extra-glass-selectors" },
                     ctlText(weT("额外补雾化的选择器"),
