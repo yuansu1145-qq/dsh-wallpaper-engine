@@ -3856,4 +3856,17 @@ const CSS_PRISMUX = `
   .we-qp .we-pmx-appearance-hub[data-we-appearance-subtab="glass"] .we-picker__section {
     padding: 7px 10px;
   }
+  /* The settings window owns its tint and the host overlay. Leave its blur and optics on the decoration. */
+  body[data-we-glass-window]:not([data-we-glass-fallback]) [role="dialog"][data-we-surface-runtime="settings-window"]:has(.we-picker[data-we-settings-window-clear]) {
+    --we-optics-bg: none !important;
+  }
+  body[data-we-glass-window]:not([data-we-glass-fallback]) [role="dialog"][data-we-surface-runtime="settings-window"]:has(.we-picker[data-we-settings-window-clear])::before {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+  body[data-we-glass-window]:not([data-we-glass-fallback]) div:has(> [role="dialog"][data-we-surface-runtime="settings-window"] .we-picker[data-we-settings-window-clear]) > [aria-hidden="true"] {
+    background-color: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
 `;

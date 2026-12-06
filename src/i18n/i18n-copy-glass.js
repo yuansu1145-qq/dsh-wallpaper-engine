@@ -33,6 +33,8 @@ const WE_I18N_EN_GLASS = {
   "追光大小": "Pointer light size",
   "追光亮度": "Pointer light brightness",
   "透明设置卡片": "Transparent settings cards",
+  "透明设置窗底色": "Transparent settings window",
+  "去掉壁纸引擎设置窗的底色和遮罩，保留雾化与折射。": "Remove the Wallpaper Engine settings window fill and overlay while keeping blur and refraction.",
   "去掉设置分组卡片的底色，透出设置窗口的玻璃。": "Show the settings window glass through the settings cards.",
   "设为 0% 时光圈不再出现，同时停止更新追光坐标（几乎不产生额外开销）。": "At 0% the glow disappears and pointer coordinates stop updating (almost no extra cost).",
   "总开关开启后生效。关闭单个区域会停止该处折射与追光，保留基础玻璃。": "These choices apply when the main switch is on. Turn off an area to keep its basic glass and disable its refraction and pointer light.",

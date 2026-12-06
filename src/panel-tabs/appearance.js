@@ -11,6 +11,7 @@
       onChatVeil,
       onThemeMode,
       onGlassSettingsCardsClear,
+      onGlassSettingsWindowClear,
       onToggleThinkingIndicator,
       onThinkingIndicatorMode, onThinkingIndicatorSize, onThinkingIndicatorPixelCrisp,
       onUploadThinkingGif, onResetThinkingGif,
@@ -33,6 +34,10 @@
         switchRow(weT("透明设置卡片"), sel.glassSettingsCardsClear === true, onGlassSettingsCardsClear, {
           hint: weT("去掉设置分组卡片的底色，透出设置窗口的玻璃。"),
         }),
+        typeof onGlassSettingsWindowClear === "function"
+          && switchRow(weT("透明设置窗底色"), sel.glassSettingsWindowClear === true, onGlassSettingsWindowClear, {
+            hint: weT("去掉壁纸引擎设置窗的底色和遮罩，保留雾化与折射。"),
+          }),
       ),
     // ── 卡 1：主题模式（Beta 玻璃态整卡红框打 × 封禁；普通玻璃态仅封禁对话区薄纱；参数原样保留）──
     showMode && React.createElement("div", {
